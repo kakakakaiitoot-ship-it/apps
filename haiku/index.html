@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <title>はいく づくり</title>
-<script src="https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js"></script>
+<script src="html2canvas.min.js"></script>
 <style>
 :root{
   --wakakusa:#a8c43a;      /* 若草色 */
@@ -1230,5 +1230,6 @@ function render(){
 }
 render();
 </script>
+<script>if('serviceWorker' in navigator&&location.protocol.startsWith('http')){navigator.serviceWorker.register('../sw.js',{scope:'../'}).catch(()=>{});}</script><!-- ネットなしでも ひらけるように -->
 </body>
 </html>

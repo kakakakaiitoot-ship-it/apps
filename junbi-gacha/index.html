@@ -243,5 +243,6 @@ document.getElementById("add").onclick=()=>{
 document.getElementById("reset").onclick=()=>{if(confirm("ずかんを リセット しますか？（ついかした カードは のこります）")){got={};save("jg_got",got);render()}};
 render();renderPacks();
 </script>
+<script>if('serviceWorker' in navigator&&location.protocol.startsWith('http')){navigator.serviceWorker.register('../sw.js',{scope:'../'}).catch(()=>{});}</script><!-- ネットなしでも ひらけるように -->
 </body>
 </html>

@@ -603,5 +603,6 @@ applyPaper(); draw(); build(false);
 /* 書体が確定してから字幅が変わるので、一度だけ組み直す */
 if(document.fonts && document.fonts.ready) document.fonts.ready.then(()=>build(true));
 </script>
+<script>if('serviceWorker' in navigator&&location.protocol.startsWith('http')){navigator.serviceWorker.register('../sw.js',{scope:'../'}).catch(()=>{});}</script><!-- ネットなしでも ひらけるように -->
 </body>
 </html>

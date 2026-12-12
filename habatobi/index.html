@@ -378,5 +378,6 @@
   render();
 })();
 </script>
+<script>if('serviceWorker' in navigator&&location.protocol.startsWith('http')){navigator.serviceWorker.register('../sw.js',{scope:'../'}).catch(()=>{});}</script><!-- ネットなしでも ひらけるように -->
 </body>
 </html>

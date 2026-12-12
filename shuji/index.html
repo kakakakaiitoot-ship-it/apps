@@ -564,5 +564,6 @@ $('#modal').addEventListener('click',e=>{ if(e.target.id==='modal') $('#modal').
 loadModel();
 })();
 </script>
+<script>if('serviceWorker' in navigator&&location.protocol.startsWith('http')){navigator.serviceWorker.register('../sw.js',{scope:'../'}).catch(()=>{});}</script><!-- ネットなしでも ひらけるように -->
 </body>
 </html>
