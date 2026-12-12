@@ -1,0 +1,339 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="おくれカメラ">
+<meta name="theme-color" content="#1565c0">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<title>おくれて うつる カメラ</title>
+<style>
+  :root{
+    --blue:#1565c0;
+    --blue-dark:#0d47a1;
+    --blue-light:#e3f2fd;
+    --white:#ffffff;
+  }
+  *{box-sizing:border-box;margin:0;padding:0;-webkit-tap-highlight-color:transparent;}
+  html,body{height:100%;background:#000;font-family:"Hiragino Maru Gothic ProN","BIZ UDPGothic","Meiryo",sans-serif;overflow:hidden;user-select:none;-webkit-user-select:none;}
+  body{display:flex;flex-direction:column;height:100dvh;}
+
+  /* 上のバー */
+  header{
+    background:var(--white);height:64px;flex:0 0 auto;
+    display:flex;align-items:center;justify-content:space-between;padding:0 12px;
+    border-bottom:4px solid var(--blue);
+  }
+  .back{
+    color:var(--blue);font-weight:bold;font-size:18px;text-decoration:none;
+    padding:8px 12px;border-radius:10px;border:2px solid var(--blue);
+  }
+  h1{font-size:24px;color:var(--blue-dark);letter-spacing:.05em;}
+  .flip{
+    background:var(--blue-light);color:var(--blue-dark);border:2px solid var(--blue);
+    font-size:18px;font-weight:bold;padding:8px 14px;border-radius:10px;cursor:pointer;
+  }
+
+  /* まんなか（えいぞう） */
+  main{position:relative;flex:1 1 auto;background:#000;overflow:hidden;}
+  #view{width:100%;height:100%;object-fit:contain;display:block;}
+  #view.mirror{transform:scaleX(-1);}
+  #cam{position:absolute;width:2px;height:2px;opacity:0;pointer-events:none;}
+
+  .badge{
+    position:absolute;top:14px;left:14px;
+    background:rgba(21,101,192,.9);color:#fff;font-size:26px;font-weight:bold;
+    padding:8px 18px;border-radius:999px;
+  }
+  .badge.stop{background:rgba(198,40,40,.92);}
+
+  .overlay{
+    position:absolute;inset:0;display:flex;flex-direction:column;
+    align-items:center;justify-content:center;color:#fff;text-align:center;
+    background:rgba(13,71,161,.85);gap:18px;padding:20px;
+  }
+  .overlay .big{font-size:140px;font-weight:bold;line-height:1;}
+  .overlay .msg{font-size:30px;font-weight:bold;}
+  .hidden{display:none !important;}
+
+  .start-btn{
+    background:#fff;color:var(--blue-dark);border:none;border-radius:28px;
+    font-size:44px;font-weight:bold;padding:28px 70px;cursor:pointer;
+    box-shadow:0 8px 0 #90caf9;
+  }
+  .start-btn:active{transform:translateY(6px);box-shadow:0 2px 0 #90caf9;}
+
+  /* 下のバー */
+  footer{
+    background:var(--blue);flex:0 0 auto;height:120px;
+    display:flex;align-items:center;justify-content:center;gap:14px;padding:12px;
+  }
+  .sec{
+    background:var(--blue-dark);color:#fff;border:4px solid #fff;border-radius:22px;
+    width:130px;height:92px;font-size:42px;font-weight:bold;cursor:pointer;line-height:1;
+  }
+  .sec small{display:block;font-size:20px;margin-top:4px;}
+  .sec.on{background:#fff;color:var(--blue-dark);}
+  .pause{
+    margin-left:24px;background:#fff;color:#c62828;border:4px solid #fff;border-radius:22px;
+    width:190px;height:92px;font-size:34px;font-weight:bold;cursor:pointer;
+  }
+  .pause.paused{background:#c62828;color:#fff;}
+
+  @media (max-width:640px){
+    h1{font-size:18px;}
+    .sec{width:84px;font-size:32px;}
+    .pause{width:120px;font-size:24px;margin-left:8px;}
+  }
+</style>
+</head>
+<body>
+
+<header>
+  <a class="back" href="../">← 一覧</a>
+  <h1>おくれて うつる カメラ</h1>
+  <button class="flip" id="flipBtn">🔄 カメラ</button>
+</header>
+
+<main>
+  <video id="cam" playsinline muted autoplay></video>
+  <canvas id="view"></canvas>
+  <div class="badge hidden" id="badge">5びょう まえ</div>
+
+  <!-- はじめの画面 -->
+  <div class="overlay" id="startScreen">
+    <div class="msg">うごきを とって、すこし あとで 見られるよ</div>
+    <button class="start-btn" id="startBtn">▶ はじめる</button>
+  </div>
+
+  <!-- じゅんび中（カウントダウン） -->
+  <div class="overlay hidden" id="waitScreen">
+    <div class="big" id="count">5</div>
+    <div class="msg">じゅんび ちゅう…</div>
+  </div>
+
+  <!-- エラー -->
+  <div class="overlay hidden" id="errScreen">
+    <div class="msg">カメラが つかえません。<br>先生に 言ってね。</div>
+    <div id="errDetail" style="font-size:18px;background:#fff;color:#0d47a1;border-radius:12px;padding:12px 18px;max-width:720px;line-height:1.6;text-align:left;"></div>
+    <button class="start-btn" id="retryBtn" style="font-size:28px;padding:14px 40px;">もういちど</button>
+  </div>
+</main>
+
+<footer>
+  <button class="sec" data-sec="3">3<small>びょう</small></button>
+  <button class="sec" data-sec="5">5<small>びょう</small></button>
+  <button class="sec" data-sec="10">10<small>びょう</small></button>
+  <button class="pause" id="pauseBtn">⏸ ストップ</button>
+</footer>
+
+<script>
+(() => {
+  const cam = document.getElementById('cam');
+  const view = document.getElementById('view');
+  const vctx = view.getContext('2d');
+  const badge = document.getElementById('badge');
+  const startScreen = document.getElementById('startScreen');
+  const waitScreen = document.getElementById('waitScreen');
+  const errScreen = document.getElementById('errScreen');
+  const countEl = document.getElementById('count');
+  const pauseBtn = document.getElementById('pauseBtn');
+  const secBtns = [...document.querySelectorAll('.sec')];
+  const flipBtn = document.getElementById('flipBtn');
+
+  const MAX_FRAMES = 150;   // メモリ対策（iPadのキャンバス上限を超えないように）
+  const BUF_W = 640;        // 保存する映像の横はば
+
+  let delay = 5;
+  try { const s = Number(localStorage.getItem('okurete_delay')); if ([3,5,10].includes(s)) delay = s; } catch(e){}
+
+  // Mac・パソコン → インカメ／iPad・タブレット → 外カメ
+  // （iPadは「Mac」と名乗るので、タッチできるかで見分ける）
+  const isPC = !(navigator.maxTouchPoints > 1);
+  let facing = isPC ? 'user' : 'environment';
+  let stream = null;
+  let running = false;
+  let paused = false;
+
+  // リングバッファ
+  let frames = [];   // canvas の配列
+  let fps = 30, interval = 1000/30, size = 0, writeIdx = 0, filled = 0, lastTick = 0, startTime = 0;
+  let wakeLock = null;
+
+  function setupBuffer(){
+    fps = Math.min(30, Math.floor(MAX_FRAMES / delay));
+    interval = 1000 / fps;
+    size = Math.round(delay * fps);
+    const vw = cam.videoWidth || 640, vh = cam.videoHeight || 480;
+    const w = BUF_W, h = Math.round(BUF_W * vh / vw);
+    view.width = w; view.height = h;
+    // 必要な数だけ用意（使い回す）
+    while (frames.length < size){ frames.push(document.createElement('canvas')); }
+    frames.length = size;
+    frames.forEach(c => { if (c.width !== w || c.height !== h){ c.width = w; c.height = h; } });
+    writeIdx = 0; filled = 0; lastTick = 0; startTime = performance.now();
+    vctx.fillStyle = '#000'; vctx.fillRect(0,0,w,h);
+    badge.textContent = delay + 'びょう まえ';
+    badge.classList.add('hidden');
+    if (running) waitScreen.classList.remove('hidden');
+  }
+
+  function loop(now){
+    if (!running) return;
+    requestAnimationFrame(loop);
+    if (cam.readyState < 2) return;
+    if (now - lastTick < interval - 2) return;
+    lastTick = now;
+
+    // いちばん古いコマ（＝delay秒まえ）を表示してから、そこに今のコマを書く
+    if (filled >= size){
+      if (!paused) vctx.drawImage(frames[writeIdx], 0, 0);
+    } else {
+      const left = Math.ceil(delay - (now - startTime) / 1000);
+      countEl.textContent = Math.max(1, left);
+    }
+    frames[writeIdx].getContext('2d').drawImage(cam, 0, 0, view.width, view.height);
+    writeIdx = (writeIdx + 1) % size;
+    if (filled < size){
+      filled++;
+      if (filled >= size){
+        waitScreen.classList.add('hidden');
+        badge.classList.remove('hidden');
+      }
+    }
+  }
+
+  // 先生向け：使えない理由
+  function showError(e){
+    let t;
+    if (!window.isSecureContext){
+      t = '【原因】https で開いていません。<br>【対処】GitHub Pages など https のURLで開いてください（ダウンロードしたファイルを直接開くと使えないことがあります）。';
+    } else if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia){
+      t = '【原因】この画面（アプリ内のプレビュー等）はカメラに対応していません。<br>【対処】Safari または Chrome でURLを開いてください。';
+    } else if (e && (e.name === 'NotAllowedError' || e.name === 'SecurityError')){
+      t = '【原因】カメラの許可がオフです。<br>【対処】iPad：設定 → Safari → カメラ →「許可」／Chrome：アドレスバー左のアイコン → カメラ →「許可」。その後「もういちど」。';
+    } else if (e && (e.name === 'NotFoundError' || e.name === 'OverconstrainedError')){
+      t = '【原因】カメラが見つかりません。<br>【対処】右上の「🔄 カメラ」で切り替えるか、カメラ付きの端末で開いてください。';
+    } else if (e && e.name === 'NotReadableError'){
+      t = '【原因】ほかのアプリがカメラを使っています。<br>【対処】カメラ・ロイロノート等を閉じて「もういちど」。';
+    } else {
+      t = '【原因】不明（' + (e && e.name ? e.name : 'error') + '）';
+    }
+    document.getElementById('errDetail').innerHTML = t;
+    startScreen.classList.add('hidden');
+    waitScreen.classList.add('hidden');
+    errScreen.classList.remove('hidden');
+  }
+
+  async function openCamera(){
+    if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) throw new Error('nomedia');
+    if (stream) stream.getTracks().forEach(t => t.stop());
+    try {
+      stream = await navigator.mediaDevices.getUserMedia({
+        video: { facingMode: facing, width: { ideal: 1280 }, height: { ideal: 720 } }, audio: false
+      });
+    } catch(e){
+      if (e.name === 'NotAllowedError' || e.name === 'SecurityError') throw e;
+      // 条件をゆるめて再挑戦（向き指定に非対応の端末向け）
+      stream = await navigator.mediaDevices.getUserMedia({ video: true, audio: false });
+    }
+    cam.srcObject = stream;
+    await cam.play();
+    await new Promise(r => { if (cam.videoWidth) r(); else cam.onloadedmetadata = () => r(); });
+    // 実際に使っているカメラの向きで鏡うつしにする（Macのカメラは向き情報がないのでインカメ扱い）
+    const s = stream.getVideoTracks()[0].getSettings();
+    const isUser = s.facingMode ? s.facingMode === 'user' : isPC || facing === 'user';
+    view.classList.toggle('mirror', isUser);
+    // カメラが1つしかないときは切りかえボタンをかくす
+    try {
+      const cams = (await navigator.mediaDevices.enumerateDevices()).filter(d => d.kind === 'videoinput');
+      flipBtn.style.visibility = cams.length > 1 ? 'visible' : 'hidden';
+    } catch(e){}
+  }
+
+  async function keepAwake(){
+    try { if ('wakeLock' in navigator) wakeLock = await navigator.wakeLock.request('screen'); } catch(e){}
+  }
+
+  function markSec(){
+    secBtns.forEach(b => b.classList.toggle('on', Number(b.dataset.sec) === delay));
+  }
+
+  function setPaused(p){
+    paused = p;
+    pauseBtn.classList.toggle('paused', p);
+    pauseBtn.textContent = p ? '▶ つづき' : '⏸ ストップ';
+    badge.classList.toggle('stop', p);
+    badge.textContent = p ? 'ストップ ちゅう' : delay + 'びょう まえ';
+  }
+
+  // はじめる
+  document.getElementById('startBtn').addEventListener('click', async () => {
+    try {
+      await openCamera();
+      startScreen.classList.add('hidden');
+      running = true;
+      setupBuffer();
+      keepAwake();
+      requestAnimationFrame(loop);
+    } catch(e){
+      showError(e);
+    }
+  });
+
+  // もういちど
+  document.getElementById('retryBtn').addEventListener('click', () => {
+    errScreen.classList.add('hidden');
+    running = false;
+    document.getElementById('startBtn').click();
+  });
+
+  // 秒数をえらぶ
+  secBtns.forEach(b => b.addEventListener('click', () => {
+    delay = Number(b.dataset.sec);
+    try { localStorage.setItem('okurete_delay', delay); } catch(e){}
+    markSec();
+    setPaused(false);
+    setupBuffer();
+  }));
+
+  // ストップ／つづき
+  pauseBtn.addEventListener('click', () => { if (running && filled >= size) setPaused(!paused); });
+
+  // カメラきりかえ
+  document.getElementById('flipBtn').addEventListener('click', async () => {
+    facing = facing === 'environment' ? 'user' : 'environment';
+    if (!running){
+      if (!errScreen.classList.contains('hidden')) document.getElementById('retryBtn').click();
+      return;
+    }
+    try { await openCamera(); setPaused(false); setupBuffer(); }
+    catch(e){ showError(e); }
+  });
+
+  // Mac用：スペースキーでストップ／つづき
+  document.addEventListener('keydown', e => {
+    if (e.code === 'Space'){
+      e.preventDefault();
+      if (document.activeElement && document.activeElement.blur) document.activeElement.blur();
+      if (!e.repeat) pauseBtn.click();
+    }
+  });
+
+  // 画面にもどってきたら スリープ防止をかけなおす
+  document.addEventListener('visibilitychange', () => {
+    if (document.visibilityState === 'visible' && running) keepAwake();
+  });
+
+  markSec();
+
+  // オフライン対応：一度開けば、ネットがなくても使える
+  if ('serviceWorker' in navigator && location.protocol.startsWith('http')){
+    navigator.serviceWorker.register('sw.js').catch(() => {});
+  }
+})();
+</script>
+</body>
+</html>
