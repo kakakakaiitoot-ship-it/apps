@@ -35,9 +35,25 @@ a.app:focus-visible{outline:3px solid var(--blue);outline-offset:2px}
 .desc{color:var(--sub);font-size:.92rem}
 .new{display:inline-block;margin-left:8px;padding:0 8px;border-radius:99px;background:var(--blue);color:var(--white);font-size:.75rem;vertical-align:2px}
 footer{text-align:center;color:var(--sub);font-size:.85rem;padding:24px 20px 40px}
+#gate{position:fixed;inset:0;background:var(--blue);display:grid;place-items:center;z-index:9;padding:20px}
+#gate .box{background:var(--white);border-radius:20px;padding:32px 24px;width:min(360px,100%);text-align:center}
+#gate h2{border:0;margin:0 0 6px;font-size:1.4rem}
+#gate p{color:var(--sub);margin-bottom:16px}
+#gate input{width:100%;font:inherit;font-size:2rem;text-align:center;letter-spacing:.4em;padding:10px;border:3px solid var(--blue-pale);border-radius:14px;outline:none}
+#gate input:focus{border-color:var(--blue)}
+#gate button{margin-top:14px;width:100%;font:inherit;font-weight:900;font-size:1.2rem;padding:12px;border:0;border-radius:14px;background:var(--blue);color:var(--white)}
+#gate .err{color:#c0392b;font-weight:700;min-height:1.7em;margin:8px 0 0}
+body.locked{overflow:hidden}
 </style>
 </head>
-<body>
+<body class="locked">
+<div id="gate"><form class="box" id="gateForm">
+  <h2>🔑 アプリ置き場</h2>
+  <p>パスコードを 入れてね</p>
+  <input id="gateInput" type="password" inputmode="numeric" autocomplete="off" maxlength="8" aria-label="パスコード">
+  <button type="submit">ひらく</button>
+  <p class="err" id="gateErr"></p>
+</form></div>
 <header><div class="wrap">
   <h1>アプリ置き場</h1>
   <p>授業・テスト・校務で使える小さな道具。インストール不要、開くだけで使えます。</p>
@@ -70,6 +86,19 @@ const APPS = [
 ];
 // ===========================
 
+// ===== パスコード =====
+// パスコードそのものは書かず、暗号（ハッシュ）だけを置く。変えるときはClaudeに頼む
+const PASS_HASH = "861696e54ec61780230bee68f2b18390858b5181ba6f541720976c72cdb7d932";
+async function sha(t){const b=await crypto.subtle.digest("SHA-256",new TextEncoder().encode(t));return [...new Uint8Array(b)].map(x=>x.toString(16).padStart(2,"0")).join("");}
+function unlock(){document.getElementById("gate").remove();document.body.classList.remove("locked");}
+try{ if(localStorage.getItem("apps-pass")===PASS_HASH) unlock(); }catch(e){}
+document.getElementById("gateForm")?.addEventListener("submit",async e=>{
+  e.preventDefault();
+  const inp=document.getElementById("gateInput");
+  if(await sha(inp.value.trim())===PASS_HASH){ try{localStorage.setItem("apps-pass",PASS_HASH);}catch(e){} unlock(); }
+  else{ document.getElementById("gateErr").textContent="ちがうよ。もういちど"; inp.value=""; inp.focus(); }
+});
+// =====================
 document.getElementById("author").textContent = AUTHOR;
 const today = new Date();
 const isNew = d => (today - new Date(d)) / 864e5 <= 14;
